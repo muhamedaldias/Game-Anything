@@ -6,28 +6,29 @@ import path from 'node:path';
 // Image encoding belongs to build and review commands, not to the help screen.
 export const HEAVY_PACKAGES = ['sharp'];
 
-const STATIC = /(?:^|\n)\s*import\s+(?:[\s\S]*?\sfrom\s*)?['"]([^'"]+)['"]/g;
+// A static import and a re-export both load the module eagerly; `import('x')` does not.
+const STATIC = /(?:^|\n)\s*(?:import|export)\s+(?:[\s\S]*?\sfrom\s*)?['"]([^'"]+)['"]/g;
 const DYNAMIC = /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
 const PACKAGE = /^(?:@[\w.-]+\/)?[\w.-]+$/;
 
 const specifiers = (source, pattern) => [...source.matchAll(pattern)].map(([, value]) => value);
 
-/** Every specifier a static `import` names. */
+/** Every specifier a static `import` or `export ... from` names. */
 export const staticSpecifiers = (source) => specifiers(source, STATIC);
 
 /** Every specifier an `import(...)` names. */
 export const dynamicSpecifiers = (source) => specifiers(source, DYNAMIC);
 
-/** Package specifiers imported eagerly by a static `import`. */
+/** Package specifiers loaded eagerly by a static `import` or `export ... from`. */
 export const staticImports = (source) => staticSpecifiers(source).filter((value) => PACKAGE.test(value));
 
-/** Package specifiers imported lazily with `import(...)`. */
+/** Package specifiers loaded lazily with `import(...)`. */
 export const dynamicImports = (source) => dynamicSpecifiers(source).filter((value) => PACKAGE.test(value));
 
 /**
- * Follow the eager `import` graph from `entry` and list every file that reaches one
- * of `packages` statically. Lazy imports are not followed: a command may load those
- * only when it runs.
+ * Follow the eager import graph from `entry` and list every file that reaches one of
+ * `packages` statically. Lazy imports are not followed: a command may load those only
+ * when it runs.
  */
 export function eagerLeaks(entry, packages = HEAVY_PACKAGES) {
   const seen = new Set();

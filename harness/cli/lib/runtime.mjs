@@ -231,7 +231,10 @@ export function browserSettings(engine, { manifest, channel } = {}) {
   const needsChrome = ['3d', 'webgl', 'webgl2', 'godot', 'unity'].includes(manifest?.engine)
     || manifest?.look?.dimension === '3d';
   engine ??= needsChrome ? 'chromium' : process.env.GA_BROWSER_ENGINE || 'chromium';
-  if (engine === 'chromium') channel ??= needsChrome ? 'chrome' : process.env.GA_CHROMIUM_CHANNEL;
+  // An explicit GA_CHROMIUM_CHANNEL wins: it is the documented escape hatch for hosts
+  // without branded Chrome, and 3D manifests default to the chrome channel.
+  const override = process.env.GA_CHROMIUM_CHANNEL;
+  if (engine === 'chromium') channel ??= override || (needsChrome ? 'chrome' : undefined);
   return { engine, channel };
 }
 
@@ -254,6 +257,7 @@ export async function launchBrowser(engine, options) {
 export function browserLaunchFailure(error, engine, channel) {
   const message = error.message.split('\n')[0];
   const timedOut = error.name === 'TimeoutError';
+  // `chromium` is Playwright's own build, so a chromium channel is not branded Chrome.
   const branded = channel && !['chromium', 'firefox', 'webkit'].includes(channel);
   const edge = branded && channel.startsWith('msedge');
   const fix = branded

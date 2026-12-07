@@ -1,6 +1,7 @@
 // Judge the rendered game using the public Game API and the screen pixels.
 import { setTimeout as delay } from 'node:timers/promises';
-import sharp from 'sharp';
+// Loaded on first use: the pull-request verifier imports this module on a host without dependencies installed.
+const sharp = async (...args) => (await import('sharp')).default(...args);
 import { AGENT_SCRIPT, BROWSER_READY_MS, gameReady, openGame, pressStart } from './runtime.mjs';
 import { gamePlatforms, platformViewport } from './presentation.mjs';
 import { playerCopy } from './ux.mjs';
@@ -201,7 +202,7 @@ async function without(page, locator, capture) {
 // Decode the same compositor PNGs outside the browser, once per capture. The full
 // before frame is reusable even when the action changes the world bounds.
 async function decodeFrame(png, { x = 0, y = 0 } = {}) {
-  const { data, info: { width, height } } = await sharp(png).toColourspace('srgb')
+  const { data, info: { width, height } } = await (await sharp(png)).toColourspace('srgb')
     .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, width, height, x, y };
 }
